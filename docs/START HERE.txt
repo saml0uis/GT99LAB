@@ -1,22 +1,48 @@
-GT99LAB 0.1.0-rc.3    /    Windows x64    /    Candidate for review
+GT99LAB 0.1.0-rc.9    /    Windows x64    /    Candidate for review
 
+RC9 includes the unchanged RC8 Player. Existing RC8 installs need no new patch.
+
+FULL SETUP
+Close GT99 and back up saves. Run 1 - Setup GT99LAB.cmd and select the game
+folder once. After indexing, press Enter or Y to install the bundled Player.
+This backs up game.exe and creates EVENTS beside it. Choose N for authoring
+only. Rerun Setup to add Player later. Existing RC7 and RC8 installations
+are kept. Use RC6 Restore first for older RC6 installations.
+
+PLAY EVENT PACKS
+Drop pack JSON files into EVENTS and start game.exe normally. Open GT Mode >
+Leagues > Custom Events. Restart GT99 after adding or removing files.
+See EVENTS/GT99LAB/status.txt for skipped files. For playback alone, you
+can skip full Setup and use GT99LAB Player.exe directly. See Documentation/PLAYER.txt.
+
+CREATE OR TEST CONTENT
 1. Extract to a short writable folder outside GT99. Keep the folder together.
-   Python is included. No install, administrator access or downloads needed.
+   Python is included. No administrator access or downloads needed.
    Review Documentation/NOTICES.txt and Programs/python/LICENSE.txt before use.
    Use only if you agree to the terms protecting Microsoft Distributable Code.
 2. Run 1 - Setup GT99LAB.cmd and paste the folder containing game.exe.
-   Only the verified Windows 0.9.3 build and matching content work. Setup skips
-   absent titles. No A-Spec. Native tests need GT2. Allow about 150 MiB for
-   setup plus a shared private content copy on first native use (about 5.36 GiB
-   with all four titles) and space per test. The console checks available space.
-3. Open GT99LAB Event Studio.cmd or GT99LAB Hybrid Workshop.cmd.
+   The Windows 0.9.3 executable and shared game files must match. Install
+   titles in GT99 first. The editors read installed volumes only. Absent titles
+   are skipped. A-Spec variants are excluded. Other editions are experimental.
+   Use trusted local installs. Close GT99 before setup and tests.
+   Matching cars reuse measured builds. New or changed eligible cars trigger
+   isolated native checks, including temporary GT Auto purchases for eligible
+   RM bodies. Keep the console open. Rerun setup after an interruption.
+   Check the printed inventory.json path for omissions. See Documentation/REVIEW.md.
+   Allow about 150 MiB for setup. Native measurement or play needs GT2 and
+   one private copy per content set (544 MiB for the tested GT2 install,
+   about 5.36 GiB for GT1-4), plus test space. Setup checks available space.
+3. Answer the Player prompt above. Open GT99LAB Event Studio.cmd or GT99LAB Hybrid Workshop.cmd.
    Keep that console open. Both run locally in your browser. Exit GT99 before
    launching a test. Keep exported packs and recipes backed up.
 
 EVENT STUDIO
 Edit the sprint or import your pack. Enable AI override for fitted rivals.
-Choose the class, PS, kg and tyres, then calculate the grid. With GT1 and GT2
-try mixed fitted RM opponents, Racing Hard and 16 cars including the player.
+Choose the class, PS, kg and tyres, then calculate the grid. With only GT2, try
+GT2 fitted RM opponents, Racing Hard and 16 cars including the player. With
+both GT1 and GT2 installed, mixed RM sources are available.
+Export pack JSON creates a playable and editable file. Import older editable
+packs and export again to include playback data. Save a backup before edits.
 Refinement uses the local native evaluator. Prepare a fresh test and open
 Custom Events in the game. Missing IDs require explicit choices in Review
 missing IDs. Save an adapted copy and check layouts and rules again.

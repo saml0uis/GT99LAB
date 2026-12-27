@@ -88,7 +88,7 @@ export type AI = BodyFilter & {
   allow_duplicates?: boolean
   ps?: number[]
   kg?: number[]
-  target?: { ps: number; kg: number }
+  target?: { ps?: number; kg?: number }
   slots?: (string | null)[]
   cars?: string[]
   tires_exact?: string
@@ -99,8 +99,8 @@ export type Round = { track: string; laps: number }
 export type Race = {
   id: string
   name: string
-  category: string
-  page: string
+  category?: string
+  page?: string
   roundNames: string[]
   player: Rules
   ai: AI
@@ -161,8 +161,6 @@ export function freshRace(): Race {
   return {
     id: id('gtl-event-custom-'),
     name: 'New race',
-    category: 'Club racing',
-    page: 'Sprints',
     roundNames: ['Opening race'],
     rounds: [{ track: defaultTrack, laps: 1 }],
     pays: [10000, 5000, 3000, 2000, 1500, 1000],

@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react'
 import {api,lib,kitMap,type AI,type Kit} from './model'
-import {Note,Num} from './shared'
+import {Help,Note,Num} from './shared'
 
 type Job={state:'ready'|'failed'|'cancelled'|'running';message:string;percent:number;elapsed:number;result:{resolved:AI['resolved'];models:number;kits:number;added:Kit[];new:number}}
 
@@ -55,6 +55,7 @@ export function GridControls({ai,size,apply}:{ai:AI;size:number;apply:(next:AI)=
    <div className="row">
     <button className="primary" disabled={!!progress} onClick={()=>calculate(false)}>Calculate Grid</button>
     <button disabled={!!progress||!compatible} onClick={()=>calculate(true)}>Refine Grid</button>
+    <Help text="Calculate ranks measured builds within every active limit. Refine checks promising new combinations in a private GT99 session. Pin a kit to keep it in its slot on recalculation." />
     {progress&&<button onClick={()=>{cancel();setProgress(undefined);setStatus('Cancelled')}}>Cancel</button>}
    </div>
    <div role="status">{progress?<><progress max={100} value={progress.p}/> {progress.text}</>:status||(ai.resolved?'Calculated · saved with this event when you save the pack':ai.solver?'Calculation needed':'Legacy grid · calculate to use the new catalogue')}</div>

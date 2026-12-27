@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 import shutil
-from contract import must, fields
+from portable import insist as must
 
 PHYSICS = ("classic", "amateur", "professional", "master", "modern")
 LEAGUE = ("own", "league")
@@ -66,6 +66,7 @@ def validate(cfg):
 def new_config(raw, selection):
     if selection is None:
         selection = {}
+    from contract import fields
     fields(selection, "", "physics league-physics", "Playtest settings")
     cfg = validate(read_cfg(raw))
     for key, value in selection.items():
@@ -81,7 +82,7 @@ def new_config(raw, selection):
     return raw, validate(read_cfg(raw))
 
 
-def launch_files(folder, runtime, source="career.exe"):
+def launch_files(folder, runtime, source="career.exe",content=None):
     # The native reader looks beside the executable even when cwd differs.
     # Keep one independent copy beside this playtest's modifiable game.cfg.
     exe = folder / "career.exe"
@@ -95,7 +96,7 @@ def launch_files(folder, runtime, source="career.exe"):
         finally:
             tmp.unlink(missing_ok=True)
     import portable
-    content=portable.native_content()
+    if content is None:content=portable.native_content()
     args = [str(exe), "--game", str(content/"game"), "--layout", str(folder/"menu.json"),
             "--saves", str(folder/"saves")]
     for game in ("gt2", "gt1", "gt3", "gt4"):

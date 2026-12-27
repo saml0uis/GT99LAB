@@ -63,10 +63,11 @@ def legal(ai):
         allowed=frozenset(ai['cars']) if 'cars' in ai else None
         body=body_ids(ai)
         if body is not None and allowed is None:allowed=body
+        unbounded=(-float('inf'),float('inf'))
         result=()
         for r in states(ai):
             result+=query(r,ai.get('rm_source','gt2'),ai.get('rm_base_only',False),ai.get('rival_class'),
-                          allowed,*ai['ps'],*ai['kg'])
+                          allowed,*ai.get('ps',unbounded),*ai.get('kg',unbounded))
         return result
     except (TypeError,ValueError,KeyError):return ()
 

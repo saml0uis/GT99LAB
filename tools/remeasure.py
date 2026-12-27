@@ -23,7 +23,18 @@ def main():
     p.setup(p.mounted()[0])
     import measured as m, bench
     if 'gt2' not in p.GAMES:cli.error('Native worker needs GT2')
-    commands=bench.instructions(root,p.GAMES,p.note)['instructions']
+    # Replay the active subset, including locally regenerated models.
+    commands={}
+    grouped={}
+    for c,r,mass,motor,ps,kg,aero,*_ in m.SEED:
+        grouped.setdefault(c,[]).append([r,mass,motor,ps,kg,aero])
+    for c,model in m.DB['models'].items():
+        masses=m.DB['masses'][c]
+        motors=m.DB['motors'][c]
+        rows=grouped[c] if c in grouped else m.ext.MODELS[c]['rows']
+        ratings=[[masses.index([r,mass]),motors.index(motor),ps,kg,*aero]
+                 for r,mass,motor,ps,kg,aero,*_ in rows]
+        commands[c]=[None,None,None,masses,motors,ratings,None,None]
     selected=set(args.models or commands)
     if selected-commands.keys():cli.error('Unknown or absent model')
     batches=[]

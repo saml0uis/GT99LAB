@@ -51,7 +51,7 @@ def choices(t,v,event,slot):
   return str(r['name'] or k)+(' / '+str(r['meters'])+' m' if t=='track' and r.get('meters') else '')
  return [[k,label(k),k in matches] for k in sorted(pool,key=lambda k:(k not in matches,label(k),k)) if t=='track' or (pool[k].get('stock_ps') or pool[k].get('rated_ps') or 0)>0]
 def review(d,finish):
- pack=json.loads(d['text'].lstrip('\ufeff'),object_pairs_hook=unique)
+ pack=e.editable(d['text'])
  e.shape(pack)
  missing=dict(problems(pack))
  must(len(missing)<=100,'Review at most 100 missing references per pack.')

@@ -19,7 +19,7 @@ def instructions(root,games,note):
         compounds.update(head['compounds'])
         targets.extend(head['paintTargets'])
         order.extend(head['paintOrder'])
-        note(f"{g.upper()}  {len(rows):,} measured models / {sum(len(row[7]) for row in rows):,} builds")
+        note(f"{g.upper()}  {len(rows):,} reference models / {sum(len(row[7]) for row in rows):,} reference builds")
     return dict(instructions={key:rec for _,key,*rec in sorted(commands)},seed=index['seed'],
         serials=index['serials'],legacy=[item for i,item in sorted(fixed) if i<703],
         converted=[item for i,item in sorted(fixed) if i>=703],compounds=compounds,

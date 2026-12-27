@@ -53,7 +53,9 @@ function raw(){
 function evidence(){
  const [a,b]=pair;
  let status='Unverified',message='No measured swap for this pair and component. Stock differences alone do not establish compatibility.';
- if(a.id===nsx&&b.id===peugeot&&tab===0){
+ if(!a.native||!b.native){
+  message='Installed pair has no verified native calibration. Compare extracted data only.';
+ }else if(a.id===nsx&&b.id===peugeot&&tab===0){
   const n=proof.boxcross;
   status='Values transplant';
   message='GT2 host row 630 reproduced all '+n.count+' Peugeot ratios, reverse and '+fmt(n.final_raw/1000,3)+' final drive. The NSX retained its '+fmt(n.limiter)+' RPM limiter and '+fmt(n.kg)+' kg body. Its stock five-speed ignored sixth.';

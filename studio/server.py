@@ -1,5 +1,6 @@
 from portable import APP,GAMES
 import engine, measured
+import socket, hashlib
 import sys, secrets, threading, json
 from engine import (
     BASE,
@@ -24,7 +25,19 @@ import http.server, mimetypes, subprocess, webbrowser, urllib.request, urllib.er
 from urllib.parse import urlparse
 
 TEST = "--test" in sys.argv
-PORT = 47958 if TEST else 47957
+# Separate extracted copies must never serve one another's drafts or UI.
+INSTANCE = hashlib.sha256(str(APP).casefold().encode()).hexdigest()
+SERVICE = 'gt99lab-rc9-event-studio-' + INSTANCE
+PORT = 47962 if TEST else 30000 + int(INSTANCE[:8], 16) % 16000
+
+class StudioServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
 if TEST:
     import engine
 
@@ -87,7 +100,7 @@ def api(path, d):
         import compatibility
         return compatibility.review(d,path=="adapt")
     if path == "import":
-        p=json.loads(d['text'].lstrip('\ufeff'),object_pairs_hook=unique)
+        p=engine.editable(d['text'])
         from engine import shape
         shape(p)
         import compatibility
@@ -96,6 +109,9 @@ def api(path, d):
             new=measured.portable(p,KITS,d.get('verify')is True)
             pack=import_pack(d['text'])
             return dict(pack=pack,added=new) if d.get('verify')is True else pack
+    if path == "player-export":
+        from player_export import compile_player
+        return compile_player(d["pack"])
     if path == "prepare":
         return artifact(d["packs"], d.get("settings"), d.get("startingCredits", seed.DEFAULT))
     if path == "status":
@@ -147,7 +163,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send({}, code=403)
         path = urlparse(self.path).path
         if path == "/health":
-            return self.send({"service": "gt99lab-rc3-event-studio"})
+            return self.send({"service": SERVICE})
         root = APP / "dist"
         f = (root / ("index.html" if path == "/" else path[1:])).resolve()
         if not f.is_relative_to(root) or not f.is_file():
@@ -158,8 +174,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else f.read_bytes()
         )
         if f.name=='index.html':
-            track='gt2-short' if 'gt2' in GAMES else TRACKS[0]['id']
-            prize='gt2-brmcn' if 'gt2' in GAMES else next(r['car_id'] for r in CARS if (r.get('stock_ps') or 0)>0)
+            track=engine.local_track()
+            prize=engine.local_prize()
             data=data.replace(b'__SOURCES__',','.join(GAMES).encode()).replace(b'__TRACK__',track.encode()).replace(b'__PRIZE__',prize.encode())
         self.send(
             data,
@@ -194,12 +210,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def main():
     background = "--no-browser" in sys.argv
     try:
-        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        httpd = StudioServer(("127.0.0.1", PORT), Handler)
     except OSError:
         if TEST:
             raise
         with urllib.request.urlopen(URL + "/health", timeout=2) as r:
-            must(json.load(r).get("service") == "gt99lab-rc3-event-studio", "Port in use")
+            must(json.load(r).get("service") == SERVICE, "Port in use")
         if not background:
             webbrowser.open(URL)
         return

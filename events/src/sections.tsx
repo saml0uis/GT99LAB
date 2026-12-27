@@ -35,7 +35,7 @@ import {
   toggle,
   autoAI,
 } from './model'
-import { Num, Select, Move, Text, Field, Note } from './shared'
+import { Help, Num, Select, Move, Text, Field, Note } from './shared'
 export type Props = {
   reviews: Record<string,Review>
   race: Race
@@ -98,12 +98,9 @@ export function Setup({ race: r, pack, change, pick }: Props) {
             opts={many ? opts.filter((o) => o[0] === r.requires_win) : opts}
             on={(requires_win) => change({ requires_win: requires_win || undefined })}
           />
-          <Text label="Category" v={r.category} max={80} on={(category) => change({ category })} />
-          <Text label="Page" max={80} v={r.page} on={(page) => change({ page })} />
         </div>
         <p className="hint">
-          {many ? 'Win links require single races. ' : ''}Category and page organize this editor. In
-          GT99, open Custom Events → {pack.name}.
+          {many ? 'Win links require single races. ' : ''}In GT99, open Custom Events → {pack.name}.
         </p>
       </Box>
       <Box
@@ -115,7 +112,7 @@ export function Setup({ race: r, pack, change, pick }: Props) {
             onClick={() =>
               change({
                 roundNames: [...r.roundNames, 'Round ' + (r.rounds.length + 1)],
-                rounds: [...r.rounds, { track: sources.includes('gt2')?'gt2-autumn':defaultTrack, laps: 2 }],
+                rounds: [...r.rounds, { track: defaultTrack, laps: 2 }],
                 bonus: r.bonus ?? 5000,
               })
             }
@@ -446,7 +443,7 @@ export function Rivals({ race: r, change, pick, grid, legal, error, reviews }: P
                 change({ ai: override ? { override: false } : autoAI(starters) })
             }}
           />
-          Override vanilla AI tuning
+          Override vanilla AI tuning <Help text="Choose measured rival builds instead of the game’s automatic field. Player entry rules stay independent. Turning this off clears pins." />
         </label>
         {r.player.tuning === 'racing_modification' && (
           <Note>
@@ -489,9 +486,9 @@ export function Rivals({ race: r, change, pick, grid, legal, error, reviews }: P
             )}
             <p className="hint">
               {a.rm_fitted
-                ? 'Measured Stage 3 conversions, including tuned builds. Mixed allows both games. Pin a car from each to guarantee both. Clear incompatible pins, car IDs or the sports tyre requirement. Allow duplicates if the field is too small.'
+                ? 'Measured Stage 3 conversions, including tuned builds. ' + (rmChoices.length > 1 ? 'Mixed allows both games. Pin a car from each to guarantee both. ' : '') + 'Clear incompatible pins, car IDs or the sports tyre requirement. Allow duplicates if the field is too small.'
                 : a.rival_class === 'race'
-                  ? 'Factory racers and fitted GT1 + GT2 conversions compete for the closest fit. Pin one of each to guarantee a mix.'
+                  ? 'Factory racers and installed fitted conversions compete for the closest fit. Pin one of each to guarantee a mix.'
                   : a.rival_class === 'factory'
                     ? 'Only base cars in the GT99 Racing class. This includes some rally models and excludes RM conversions.'
                     : a.rival_class === 'road'
@@ -500,8 +497,26 @@ export function Rivals({ race: r, change, pick, grid, legal, error, reviews }: P
               {' '}Player rules stay separate. Changing class keeps pins and selected IDs for review.
             </p>
             <BodyChoice label="Opponent body style" value={a} set={edit} reviews={reviews} />
+            <Select
+              label="Opponent limits"
+              v={a.ps && a.kg ? 'both' : a.ps ? 'ps' : 'kg'}
+              opts={[
+                ['both', 'Power and weight'],
+                ['ps', 'Power only · kg unrestricted'],
+                ['kg', 'Weight only · PS unrestricted'],
+              ]}
+              on={(mode) => {
+                const defaults = autoAI(starters)
+                const ps = mode === 'kg' ? undefined : a.ps ?? defaults.ps
+                const kg = mode === 'ps' ? undefined : a.kg ?? defaults.kg
+                edit({ ps, kg, target: {
+                  ps: ps && (a.target?.ps ?? defaults.target!.ps),
+                  kg: kg && (a.target?.kg ?? defaults.target!.kg),
+                } })
+              }}
+            />
             <div className="matrix">
-              {(['ps', 'kg'] as const).map((u) => (
+              {(['ps', 'kg'] as const).filter(u => a[u]).map((u) => (
                 <div key={u} className="triples">
                   {['Minimum', 'Preferred', 'Maximum'].map((s, i) => (
                     <Num
@@ -547,7 +562,7 @@ export function Rivals({ race: r, change, pick, grid, legal, error, reviews }: P
                 checked={a.allow_duplicates === true}
                 onChange={(e) => edit({ allow_duplicates: e.target.checked || undefined })}
               />
-              Allow duplicate opponents
+              Allow duplicate opponents <Help text="Allow repeated models when there are too few distinct cars. Automatic picks favour the least represented eligible cars. All limits still apply." />
             </label>
             <p className="hint">
               {a.allow_duplicates
@@ -642,8 +657,9 @@ export function Rivals({ race: r, change, pick, grid, legal, error, reviews }: P
                       <small>
                         From target{' '}
                         {(['ps', 'kg'] as const)
+                          .filter(u => a[u])
                           .map((u) => {
-                            const d = k[u] - a.target![u]
+                            const d = k[u] - a.target![u]!
                             return (d > 0 ? '+' : '') + d + ' ' + (u === 'ps' ? 'PS' : 'kg')
                           })
                           .join(' / ')}

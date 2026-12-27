@@ -64,6 +64,9 @@ def compile_plan(r,verify=True,*,legacy=True):
     gearbox=cars[gear].get('native')
     host=({NSX:818,CAST:630,PEU:630}.get(gear) if model==NSX else None)
     expected=None
+    if case and any(not cars.get(k,{}).get('native') for k in (model,motor,gear,engine)):
+        problems.append('The installed car or donor lacks its verified native calibration. Draft only.')
+    if not gearbox:host=None
     if host:
         expected=gearbox['reverse_and_seven_raw']+[gearbox['final_raw']]
         need(gears(host,expected)==gearbox['count'],'Catalogue gear count')

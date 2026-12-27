@@ -101,13 +101,18 @@ def atomic(path, data):
     os.replace(tmp, path)
 
 
+def local_track():
+    return 'gt2-short' if any(t['id']=='gt2-short' for t in TRACKS) else TRACKS[0]['id']
+
+def local_prize():
+    return 'gt2-brmcn' if 'gt2-brmcn' in BYID else next((r['car_id'] for r in CARS if r.get('stock_ps')),CARS[0]['car_id'])
+
 def sample():
     events = portable.read(portable.APP/"studio/example.json")["events"]
-    if len(portable.GAMES)<4:
-        available=next(r['car_id'] for r in CARS if r.get('stock_ps') and r['stock_ps']>0)
-        track='gt2-short' if 'gt2' in portable.GAMES else TRACKS[0]['id']
+    if len(portable.GAMES)<4 or portable.ADAPTIVE:
+        track=local_track()
         event=events[0]
-        event.update(player={},ai={'override':False},rounds=[dict(track=track,laps=1)],prize='gt2-brmcn' if 'gt2' in portable.GAMES else available,
+        event.update(player={},ai={'override':False},rounds=[dict(track=track,laps=1)],prize=local_prize(),
                      roundNames=['Opening race'],category='Club racing',page='Sprints')
         pack=dict(format=FMT,id='pack-local',name='Local Sprint',author='GT99',description='Installed sources only',events=[event])
         return dict(revision=0,packs=[pack],enabled=['pack-local'],active='pack-local',reviews={})
@@ -169,9 +174,9 @@ def shape(p):
         )
         must(
             all(
-                type(e.get(k)) == str and len(e[k]) <= 80 for k in ("category", "page")
+                k not in e or (type(e[k]) == str and len(e[k]) <= 80) for k in ("category", "page")
             ),
-            "Include a category and page for each event",
+            "Legacy category and page must be text up to 80 characters",
         )
         must(
             type(e.get("roundNames")) == list
@@ -340,8 +345,15 @@ def inspect(body):
     return dict(active=result, joined=joined, legal=legal)
 
 
-def import_pack(text):
+def editable(text):
     p = json.loads(text.lstrip("\ufeff"), object_pairs_hook=unique)
+    if isinstance(p,dict) and "playback" in p:
+        meta = p.pop("playback")
+        must(isinstance(meta,dict) and meta.get("version")==1,"Unknown playback version")
+    return p
+
+def import_pack(text):
+    p = editable(text)
     combine([p])
     return p
 

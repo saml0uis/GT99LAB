@@ -290,8 +290,6 @@ function App({ initial }: { initial: Workspace }) {
       ? { ...structuredClone(race), name: race.name.slice(0, 41) + ' copy', id: id('gtl-event-custom-') }
       : freshRace()
     if (!dup && race) {
-      next.category = race.category
-      next.page = race.page
     }
     setEvents([...pack.events, next])
     select(pack.events.length)
@@ -564,14 +562,8 @@ function App({ initial }: { initial: Workspace }) {
         </div>
         <nav className="eventList">
           {pack.events.map((r, i) => {
-            const last = pack.events[i - 1]
             return (
               <div key={r.id}>
-                {(last?.category !== r.category || last?.page !== r.page) && (
-                  <div className="group">
-                    {r.category || 'Unsorted'} / {r.page || 'General'}
-                  </div>
-                )}
                 <button
                   aria-current={i === index ? 'page' : undefined}
                   className={'sideLink ' + (i === index ? 'chosen' : '')}
@@ -856,14 +848,19 @@ function App({ initial }: { initial: Workspace }) {
               <strong>{pack.name || 'Untitled'}</strong>
               <small>{pack.events.length} events · GT99 pack v1</small>
               {v?.error && <Note err>{v.error}</Note>}
-              <button className="primary" onClick={downloadPack} disabled={!v?.ok}>
-                <Download />
-                Export pack JSON
+              <button className="primary" disabled={busy || !v?.ok} onClick={() => task(async () => {
+                const result = await api<{ text: string }>('player-export', {pack})
+                const a = document.createElement('a')
+                const url = URL.createObjectURL(new Blob([result.text], {type:'application/json'}))
+                a.href = url
+                a.download = pack.id + '.json'
+                a.click()
+                setTimeout(() => URL.revokeObjectURL(url), 2000)
+              })}>
+                <Download /> Export pack JSON
               </button>
-              <p>
-                Includes event IDs, rules, pins, rewards and editor labels. No game data or saves.
-                Calculated grids include ordered kit recipes and require a matching evaluator.
-              </p>
+              <p>One editable JSON with compiled grids. Drop it into EVENTS next to game.exe and launch GT99 with Player installed. Matching title indexes are required.</p>
+              <small>Import this file back into Studio to make changes. Re-export after editing.</small>
               <small>
                 Exports and playtests use the current edits. Save separately to keep the draft.
               </small>

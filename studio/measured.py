@@ -154,7 +154,7 @@ def check_inputs():
         verified_stamp=st
 
 def score(ai,p,w):
-    return sum(((val-ai['target'][u])/max(1,(ai[u][1]-ai[u][0])/2))**2 for val,u in ((p,'ps'),(w,'kg')))
+    return sum(((val-ai['target'][u])/max(1,(ai[u][1]-ai[u][0])/2))**2 for val,u in ((p,'ps'),(w,'kg')) if u in ai)
 
 def propose(ai,kits):
     must(ai.get('tires_exact','hard')=='hard' and 'tires_max' not in ai,'Native refinement supports Racing Hard only. Choose Keep kit tyres or Racing Hard.')
@@ -173,7 +173,8 @@ def propose(ai,kits):
             for state in {0,r}:rows[c,state].update(ext.component_rows(c,state))
         if not rows[c,r]:continue
         road=rows[c,0];ref=road['',''][1];eligible=[]
-        pmin,pmax=ai['ps'];wmin,wmax=ai['kg']
+        unbounded=(-float('inf'),float('inf'))
+        pmin,pmax=ai.get('ps',unbounded);wmin,wmax=ai.get('kg',unbounded)
         best=min((score(ai,p,w)for p,w in rows[c,r].values() if pmin<=p<=pmax and wmin<=w<=wmax),default=float('inf'))
         for (m,en),(_,kg0) in rows[c,r].items():
             if not m or en:continue

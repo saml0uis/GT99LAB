@@ -1,4 +1,4 @@
-GT99LAB 0.1.0-rc.3    /    Artifact provenance
+GT99LAB 0.1.0-rc.9    /    Artifact provenance
 
 Documentation/MANIFEST.json gives per-file origin, role, size and hash.
 Documentation/SHA256SUMS.txt includes that manifest. The external ZIP
@@ -22,10 +22,16 @@ Do not use Microsoft marks to suggest endorsement. Use this runtime only
 on Microsoft platforms. Do not include the code in malicious, deceptive
 or unlawful programs. Require the same protections on further distribution.
 
+GT99LAB Player.exe is built from project C# and MASM source and bounded
+validation metadata. It uses the operating system .NET Framework. No .NET
+runtime is redistributed. Reader.exe is a local copy of the same program.
+Keep the PLAYER.txt instructions and notices.
+
 GT99LAB adapters, version fingerprints, recipes and benchmark observations
 are project materials. Programs/benchmarks stores numerical test results
 and configuration identifiers from project Stage 1 and Stage 2 native
-trials. Programs/studio/observed.py records limited Workshop calibration.
+trials. The signatures table includes identity hashes and project paint
+selector mappings for the guarded adapter. Programs/studio/observed.py records limited Workshop calibration.
 See BUILD.md for the source schema and local cache generation.
 Game names and IDs identify compatibility. No game executable, game
 volume, image, audio, save, purchased setup record or installed cache

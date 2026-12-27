@@ -51,37 +51,76 @@ def patch(data,at,target,original):
  i=at-0xc00
  assert data[i:i+5]==b'\xe8'+struct.pack('<i',original-at-5)
  struct.pack_into('<i',data,i+1,target-at-5)
-def event_image(raw,modules,worker=False,paints=()):
- data=bytearray(build(raw))
+def event_image(raw,modules,worker=False,paints=(),*,installed=False):
+ # Build the Player definition without a game input. The installer verifies
+ # the full local 0.9.3 digest and each replaced instruction before writing.
+ writes=[]
+ if installed:
+  assert raw is None and not worker and not paints
+  bank=0x3683000
+  data=None
+ else:data=bytearray(build(raw))
  base=0x3673000
  pe=128
  blob=bytearray()
  def code(src,targets):
   buf=bytearray.fromhex(modules[src])
+  if installed and src=='compact':
+   # No stock event uses a cars allowlist. Keep large typed lists legible.
+   assert buf[:11]==bytes.fromhex('48837818080f86c8000000') and buf[84:88]==bytes.fromhex('488b6818')
+   buf[11:13]=bytes.fromhex('eb47')
+  if installed and src in ('multi','tyrerouter'):
+   # Same wide-key interface, direct function call into the local route bank.
+   key=bytes.fromhex('ff15a8a8a8a8')
+   assert buf.count(key)==1
+   buf[buf.index(key):buf.index(key)+2]=bytes.fromhex('90e8')
+   targets[0xa8]=base+10
   for tag,addr in targets.items():
    token=bytes([tag])*4
    while token in buf:
     i=buf.index(token)
     struct.pack_into('<i',buf,i,addr-base-len(blob)-i-4)
   return buf
+ def call(at,target,old):
+  if installed:
+   writes.append((at-3072,b'\xe8'+struct.pack('<i',old-at-5),b'\xe8'+struct.pack('<i',target-at-5)))
+  else:patch(data,at,target,old)
+ if installed:
+  blob+=code('installed',{0xa1:bank+0x36000,0xa2:0x2d118e0,0xa3:0x1113b5c,
+     0xa4:bank+0x34000,0xa5:0x107af0,0xa6:0x107b00,0xa7:0x21db481,
+     0xa8:bank+0x30000,0xa9:bank+0x136000,0xaa:bank+0x140000,
+     0xac:0x36483c0,0xad:0x3648428,0xae:0x3648ae8,0xaf:0x3647818,
+     0xb0:0x36486d0,0xb1:0x36486e8,0xb2:0x36485d8,0xb3:0x3648788,
+     0xb4:0x3648888,0xb5:0x3647ac0,0xb6:0x3647e58,0xb7:0x36483e0,
+     0xb8:0x36487a8,0xb9:0x3647e30,0xba:0x3648608,0xbf:0x3648b38})
+  assert all(blob[i]==233 for i in (0,5,10))
+  for at,old,target in [(0x1113b4a,'488d158fddbf01',base),(0x21db47c,'488d4c2478',base+5)]:
+   writes.append((at-3072,bytes.fromhex(old),b'\xe9'+struct.pack('<i',target-at-5)+b'\x90'*(len(old)//2-5)))
+  # The stock Open league has only five pages when no pack set is active.
+  start=base+len(blob)
+  blob+=bytes.fromhex('48837a4005 0f84')+struct.pack('<i',0x192b280-start-11)
+ else:start=base
  blob+=code('multi',{0xa8:0x36486c0,0xa1:0x3648b80,0xa2:0x3648c18,0xa3:0x192b280,0xa4:0x1854830,0xa5:0x3647ae0})
- patch(data,0x1339fdf,base,0x192b280)
+ call(0x1339fdf,start,0x192b280)
  pos=base+len(blob)
  helper=code('router' if worker else 'tyrerouter',{0xa8:0x36486c0,0xa3:0x11df840,0xa4:0x107af0,0xa5:0x3647ae0})
- patch(data,0x11e1447,pos,0x11df840)
+ call(0x11e1447,pos,0x11df840)
  i=helper.index(b'\xab'*4)
- struct.pack_into('<i',helper,i,len(helper)-i-4)
+ struct.pack_into('<i',helper,i,(bank-pos if installed else len(helper))-i-4)
  # Worker job bank is initialized empty. grid_native fills it per request.
  blob+=helper
- blob+=struct.pack('<II',880,3524).ljust(130690,b'\0') if worker else b'GT99-FIELD-V1'.ljust(131072,b'\0')
+ if not installed:blob+=struct.pack('<II',880,3524).ljust(130690,b'\0') if worker else b'GT99-FIELD-V1'.ljust(131072,b'\0')
  # Additional names only, preserve stock code paths
  def branch(op,dest):
   blob.extend(bytes.fromhex(op))
   blob.extend(struct.pack('<i',dest-base-len(blob)-4))
  def jump(at,old):
   i=at-0xc00
-  assert data[i:i+len(old)]==old
-  data[i:i+len(old)]=b'\xe9'+struct.pack('<i',base+len(blob)-at-5)+b'\x90'*(len(old)-5)
+  change=b'\xe9'+struct.pack('<i',base+len(blob)-at-5)+b'\x90'*(len(old)-5)
+  if installed:writes.append((i,old,change))
+  else:
+   assert data[i:i+len(old)]==old
+   data[i:i+len(old)]=change
  original=bytes.fromhex("4d8b4e10498b7618")
  jump(0x110eca6,original)
  blob.extend(original)
@@ -225,7 +264,7 @@ def event_image(raw,modules,worker=False,paints=()):
   marker=base+len(blob);blob.extend(b'rm_converted')
   caption=base+len(blob);blob.extend(b'Racing Modification Required')
   orig='e864abebfe'
-  assert data[0x124cfd7-0xc00:0x124cfdc-0xc00]==b'\xe8'+struct.pack('<i',0x107b40-0x124cfdc)
+  assert installed or data[0x124cfd7-0xc00:0x124cfdc-0xc00]==b'\xe8'+struct.pack('<i',0x107b40-0x124cfdc)
   jump(0x124cfd7,bytes.fromhex(orig))
   emit('4889d9 4c89e2')
   branch('4c8d05',marker)
@@ -443,7 +482,7 @@ def event_image(raw,modules,worker=False,paints=()):
   marker=base+len(blob);blob.extend(b'rm_converted')
   caption=base+len(blob);blob.extend(b'Racing Modification Required')
   orig='e864abebfe'
-  assert data[0x124cfd7-0xc00:0x124cfdc-0xc00]==b'\xe8'+struct.pack('<i',0x107b40-0x124cfdc)
+  assert installed or data[0x124cfd7-0xc00:0x124cfdc-0xc00]==b'\xe8'+struct.pack('<i',0x107b40-0x124cfdc)
   jump(0x124cfd7,bytes.fromhex(orig))
   emit('4889d9 4c89e2')
   branch('4c8d05',marker)
@@ -463,26 +502,29 @@ def event_image(raw,modules,worker=False,paints=()):
   branch('488d15',caption)
   emit('0f1002 0f104a0c 0f1100 0f11480c 488b742450 bb1c000000')
   branch('e9',0x124d022)
-  add_rm(blob,base,jump,branch,emit,code,paints)
+  add_rm(blob,base,jump,branch,emit,code,paints,bank if installed else None)
   suffix=base+len(blob)
   blob.extend(b' selected models')
   jump(0x124db77,bytes.fromhex('488b6810488b5818'))
   blob+=code('compact',{0xb1:marker,0xb2:0x1581170,0xb3:0x107b40,0xb4:0x107af0,0xb5:0x124dc60,0xb6:0x124dc85,0xb7:0x124db7f,0xb8:0x3647ae0,0xb9:suffix})
 
+ if installed:
+  assert len(blob)<65536
+  return writes,bytes(blob)
  # read + execute only. Original game and existing sections stay in place.
  raw=(len(blob)+511)&~511
  struct.pack_into('<H',data,pe+6,10)
  struct.pack_into('<I',data,pe+80,base+((raw+4095)&~4095))
  struct.pack_into('<8sIIII12xI',data,392+40*9,b'.rival',len(blob),base,raw,len(data),0x60000020)
  return data+blob.ljust(raw,b'\0')
-def add_rm(blob,base,jump,branch,emit,code,paints):
+def add_rm(blob,base,jump,branch,emit,code,paints,bank=None):
     def here():return base+len(blob)
     def fix(i):struct.pack_into('<i',blob,i,here()-base-i-4)
     def later(op):
         emit(op+'00000000')
         return len(blob)-4
-    table=here()
-    blob.extend(b'GT99-SLOT-V1'.ljust(180*192,b'\0'))
+    table=bank+0x20000 if bank else here()
+    if not bank:blob.extend(b'GT99-SLOT-V1'.ljust(180*192,b'\0'))
     fail=here()
     emit('4883e4f0 4883ec20 b947000000')
     branch('ff15',0x3647ae0)
@@ -520,7 +562,7 @@ def add_rm(blob,base,jump,branch,emit,code,paints):
     marker(0x1204abb)
     emit('41803a00')
     branch('0f84',0x1204abb)
-    blob+=code('paint',{0xab:base+len(blob)+len(code('paint',{})),0xac:0x1204abb})
+    blob+=code('paint',{0xab:bank+0x29000 if bank else base+len(blob)+len(code('paint',{})),0xac:0x1204abb})
     for road,body,choices in paints:
         assert len(road)==len(body) and len(road) in (9,11) and len(choices)==2
         blob.extend(struct.pack('<B11s11s2s',len(road),road.encode(),body.encode(),choices))

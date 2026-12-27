@@ -27,7 +27,7 @@ def donor():
  return bytes(row)+bytes(2)
 def image(active):
  game,pf,pr=p.mounted()
- raw=(game/'game.exe').read_bytes()
+ raw=p.original(game).read_bytes()
  need(sha(raw)==pr['sha256'] and len(raw)==57074688 and u(raw,208)==BASE and not any(raw[752:792]),'Pristine Windows 0.9.3 required')
  if not active:return raw
  pf=p.APP/'studio/bridge.json'

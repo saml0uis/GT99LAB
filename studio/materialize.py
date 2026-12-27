@@ -1,30 +1,41 @@
 from portable import *
 from compression import zstd
-import gzip,zlib,body_builder
+import gzip,zlib,body_builder,inventory,adaptive,math
 def unpack(a,off):
  n,=struct.unpack_from('<Q',a,off+16)
  assert n<100000000
  block=struct.unpack_from('<I',a,off+8)[0]
  count=struct.unpack_from('<I',a,off+24)[0]
+ insist(0<block<=32*1024**2 and count==(n+block-1)//block,'Invalid compressed block count')
  data=bytearray()
  i=off+32+4*count
  for idx in range(count):
   size=struct.unpack_from('<I',a,off+32+4*idx)[0]
   length=min(block,n-len(data))
-  out=zstd.decompress(a[i:i+size]);assert len(out)==length;data+=out;i+=size
+  decoder=zstd.ZstdDecompressor()
+  out=decoder.decompress(a[i:i+size],max_length=length+1)
+  insist(len(out)==length and decoder.eof,'Invalid compressed block')
+  data+=out;i+=size
  assert len(data)==n
  return bytes(data)
 
 def records(p):
+ insist(p.stat().st_size<=256*1024*1024,'Oversized catalogue volume '+p.name)
  a=p.read_bytes()
+ insist(a[:12]==b'OVOLFIL2'+struct.pack('<I',2) and len(a)>=128,'Invalid OVol '+p.name)
  n,o=struct.unpack_from('<IQ',a,12)
+ insist(0<n<=100000 and 128<=o<=len(a)-78*n,'Invalid OVol directory '+p.name)
+ end_data=o
  for i in range(n):
   l=struct.unpack_from('<H',a,o)[0]; o+=2
   key=a[o:o+l].decode(); o+=l
   typ=a[o:o+4];off=struct.unpack_from('<Q',a,o+12)[0]
-  assert a[off:off+4]==b'OVE2'
-  if a[off+5]&1: yield key,typ,unpack(a,off)
-  else: yield key,typ,a[off+32:off+32+struct.unpack_from('<Q',a,off+16)[0]]
+  insist(128<=off<=end_data-32 and a[off:off+4]==b'OVE2' and o+76<=len(a),'Invalid OVol record '+p.name)
+  size,decoded=struct.unpack_from('<QQ',a,o+20)
+  insist(32<=size<=end_data-off and decoded==struct.unpack_from('<Q',a,off+16)[0] and decoded<=100000000,'Invalid OVol size '+p.name)
+  raw=unpack(a,off) if a[off+5]&1 else a[off+32:off+32+decoded]
+  insist(len(raw)==decoded and hashlib.sha256(raw).digest()==a[o+44:o+76],'Invalid decoded record '+key+' in '+p.name)
+  yield key,typ,raw
   o+=76
 class R:
  def __init__(self,data,pos=4):self.data=data;self.i=pos
@@ -53,9 +64,8 @@ def specs(key):
 
 from collections import Counter
 import csv
-def makers_data():
- a=next(records(Path('content',GAMES[0],'meta/defs.ovf')))[2]
- assert all(next(records(p))[2]==a for p in [Path('content',g,'meta/defs.ovf') for g in GAMES])
+def makers_data(title):
+ a=next(records(Path('content',title,'meta/defs.ovf')))[2]
  r=R(a);n=r.get('I');makers={}
  for i in range(n):
   id=r.s();name=r.loc();kind=r.get('B');parent=r.opt(r.s);country=r.opt(r.s)
@@ -72,11 +82,13 @@ def cars():
   a=next(records(p))[2];r=R(a);n=r.get('I')
   folder=p.parent.parent/'cars'
   files={f.stem for f in folder.glob('*.ovf') if '~' not in f.stem}
+  assert n<10000
   for z in range(n):
    h=desc(r);nums=[r.opt() for _ in range(5)]
    tail=[r.opt('B'),r.opt(r.s),r.opt('B')]
    key=h[0]
    if '~' in key:continue
+   insist(re.fullmatch(p.parts[1]+r'-[a-zA-Z0-9_-]{1,60}',key) and key in files,'Invalid or missing vehicle '+key)
    files.remove(key)
    yield h,nums,tail,folder/(key+'.ovf')
   assert not files and r.get('I')<500 and r.s().startswith(p.parts[1]+'-')
@@ -112,7 +124,7 @@ def colors(a,key):
  return []
 
 def extract(stats):
- makers=makers_data();themes=themes_data()
+ makers={g:makers_data(g) for g in GAMES};themes=themes_data()
  membership={};rosters=[]
  for p in sorted([Path('content',g,g,'career.ovf') for g in GAMES]):
   for k,t,v in records(p):
@@ -139,12 +151,15 @@ def extract(stats):
   key=h[0];game=key[:3];src=game+('-'+h[9] if h[9] else '')
   assert key not in seen;seen.add(key)
   k,typ,v=next(records(p));r=R(v);assert k==key and typ==b'acVO' and desc(r)==h
+  offset=r.i
   dims=[r.opt() for _ in range(8)]
   assert [dims[6],dims[0]]==n[2:4]
+  signature=inventory.signature(v,offset,h,n,t)
+  partOffers=inventory.offers(v)
   core=v[:4+struct.unpack_from('<I',v)[0]]
  
   def mm(x):return round(x*1000) if x!=None else None
-  maker=makers.get(h[4],[None]*5)
+  maker=makers[game].get(h[4],[None]*5)
   derived,hand=themes.get(key,(None,None))
   tags=(derived or [])+(hand or [])
   ps,kg,a=stats.get(key,(None,None,None))
@@ -152,7 +167,7 @@ def extract(stats):
   if a==2:ps=kg=None
   tyres=[]
   if (len(rows)+1)%200==0:bar('Car records',len(rows)+1,sum('/cars/' in k for k in ASSETS),str(len(rows)+1))
-  rows.append(dict(car_id=key,game=game,source=src,version='local',edition=h[9],same_code_as=t[1],related_id=h[8],edition_link_raw=h[10],
+  rows.append(dict(car_id=key,signature=signature,offers=partOffers,geometryOK=bool(dims[0] and dims[6] and 0<dims[0]<25 and 0<dims[6]<6000 and all(x is None or math.isfinite(x) for x in dims+n)),game=game,source=src,version='local',edition=h[9],same_code_as=t[1],related_id=h[8],edition_link_raw=h[10],
   name=label(h[1]),model=label(h[2]),variant=label(h[3]),names=h[1],models=h[2],variants=h[3],maker_id=h[4],maker=label(maker[0]),maker_country=maker[1],theme_country=next((s.split('=')[1] for s in tags if s.startswith('country=')),None),
   year=h[5],price_credits=h[6],source_class_code=h[7],source_flag_raw=t[2],drive={0:'FR',1:'FF',2:'4WD',3:'MR',4:'RR',None:None}[t[0]],drive_raw=t[0],
   rated_power_w=n[0],rated_ps=round(n[0]/735.49875,3) if n[0]!=None else None,torque_raw=n[1],mass_kg=n[2],length_mm=mm(dims[0]),width_mm=mm(dims[1]),height_mm=mm(dims[2]),wheelbase_mm=mm(dims[3]),front_track_mm=mm(dims[4]),rear_track_mm=mm(dims[5]),front_share_raw=dims[7],displacement_raw=n[4],displacement_cc=n[4] or None,
@@ -167,7 +182,9 @@ def tracks():
   v=next(records(p))[2]
   for tr in sorted((p.parent.parent/'courses').glob('*.ovf')):
    if '~' in tr.stem:continue
-   key=tr.stem; b=struct.pack('<I',len(key))+key.encode()
+   key=tr.stem
+   insist(re.fullmatch(p.parts[1]+r'-[a-zA-Z0-9_-]{1,90}',key),'Invalid circuit ID')
+   b=struct.pack('<I',len(key))+key.encode()
    ids=[m.end() for m in re.finditer(re.escape(b),v)]
    for pos in ids:
     try:
@@ -179,7 +196,7 @@ def tracks():
  assert len(data)==sum('/courses/' in k and k.endswith('.ovf') for k in ASSETS)
  return data
 
-def fresh():
+def fresh(starters):
  licences={}
  for g in ('gt2','gt3','gt4'):
   if g not in GAMES:continue
@@ -191,7 +208,7 @@ def fresh():
  assert 0<len(licences)<=188
  def string(s):return struct.pack('<H',len(s))+s.encode()
  chunks={
- b'GARG':struct.pack('<II',2,0)+b''.join(string(c)+b'\0\0\x13'+bytes(26)+b'\x03' for c in ['gt2-n280n','gt2-brmcn']),
+ b'GARG':struct.pack('<II',2,0)+b''.join(string(c)+b'\0\0\x13'+bytes(26)+b'\x03' for c in starters),
  b'PROG':struct.pack('<IQ',1,100000),b'PART':bytes(8),
  b'LICN':struct.pack('<I',len(licences))+b''.join(string(k)+struct.pack('<HQ',2,tm) for k,tm in sorted(licences.items())),b'NAME':string('Debug')}
  body=b''.join(k+struct.pack('<I',len(v))+v for k,v in chunks.items())
@@ -208,18 +225,15 @@ def install(raw,pf,pr,rt):
   rows=extract({cid:c[6] for cid,c in cmd.items()})
   bar('Car records',len(rows),len(rows),str(len(rows)))
   cars={r['car_id']:r for r in rows}
-  write(rt/'data/cars.jsonl',b''.join(json.dumps(r,ensure_ascii=False).encode()+b'\n' for r in rows))
   courses=tracks();put(rt/'data/tracks.json',courses)
-  classes={cid:'factory' if r['source_class_code']==1 or cid in {'gt1-car-084','gt4-bltz0001','gt4-hks-0001','gt4-mrao0001','gt4-toyt0030'} else 'rally' if r['source_class_code']==2 else 'road' for cid,r in cars.items()if cid in cmd}
-  def catalogue(name,obj):
-   write(rt/name,(json.dumps(obj,sort_keys=True,ensure_ascii=False,indent=1)+'\n').encode())
-  catalogue('rival-classes.json',classes)
-  body_builder.BASE=rt
-  catalogue('body-styles-v1.json',body_builder.build())
+  insist(cars and courses,'No usable cars or tracks in the local inventory')
+  starters=[k for k in ['gt2-n280n','gt2-brmcn'] if k in cars]
+  starters.extend([k for k in cmd if k in cars and k.startswith('gt2-') and k not in starters][:2-len(starters)])
+  if 'gt2' in GAMES:insist(len(starters)==2,'GT2 installation lacks starter vehicles')
   print('Extracting stock league, building fresh career and custom menus...',flush=True)
   i,n,h=pr['table'];stock=raw[i:i+n];assert sha(stock)==h
   write(rt/'stock/league-events.tsv',stock)
-  if 'gt2' in GAMES:write(rt/'fresh.gtls',fresh())
+  if 'gt2' in GAMES:write(rt/'fresh.gtls',fresh(starters))
   layout=json.loads(next(v for k,t,v in records(Path('content/game/game.ovf')) if t==b'rsVO'))
   tiles=layout['pages'][1]['tiles']
   assert len(tiles)==6 and len(layout['pages'])==12
@@ -232,26 +246,42 @@ def install(raw,pf,pr,rt):
   for page in layout['pages']:
    for tile in page.get('tiles',[]):tile.pop('pictures',None)
   put(work/'menu.json',layout)
-  write(work/'league-events.tsv',stock+(APP/'studio/fixture.tsv').read_bytes())
+  fixture=(APP/'studio/fixture.tsv').read_bytes()
+  if 'gt2' in GAMES:
+   local_tracks={r['id'] for r in courses if r['id'].startswith('gt2-')}
+   insist(local_tracks,'GT2 courses required for native checks')
+   if 'gt2-short' not in local_tracks:fixture=fixture.replace(b'gt2-short',min(local_tracks).encode())
+   if 'gt2-brmcn' not in cars:fixture=fixture.replace(b'gt2-brmcn',starters[-1].encode())
+  write(work/'league-events.tsv',stock+fixture)
   write(work/'script.txt',(APP/'studio/worker.txt').read_bytes())
   cfg=b'physics = master\nleague-physics = own\nunits = km/h\ndifficulty = hard\ndebug-grid = standard\nmixed-fields = on\n'
   write(rt/'game.cfg',cfg);write(work/'game.cfg',cfg);(rt/'MODS').mkdir(exist_ok=True)
   def checksum(c):return cars[c]['sha256']
-  put(rt/'tyre-cars.json',{k:dict(grades=g,hash=checksum(k))for k,g in plan['compounds'].items() if k in cars})
-  note('Reading local paint choices')
-  put(rt/'paints.json',{k:dict(options=colors(next(records(Path(cars[k]['file'])))[2],k),hash=checksum(k))for k in plan['paintTargets'] if k in cars})
-  paints=read(rt/'paints.json')
-  pairs=[]
-  for cid in plan['paintOrder']:
-   body=cmd[cid][0]
-   choices=paints.get(body,{}).get('options',[])
-   if len(choices)==2:
-    codes=bytes(ord(x[1]) for x in choices) if cid.startswith('gt2') else bytes([0,1])
-    pairs.append((cid,body,codes))
+  note('Reading local paint and tyre data')
+  ref=adaptive.reference()
+  classic=inventory.physics('gt2',records) if 'gt2' in GAMES else None
+  paints={}
+  for k,x in cars.items():
+   if k not in plan['paintTargets'] and k[:3] not in ADAPTIVE:continue
+   opts=colors(next(records(Path(x['file'])))[2],k)
+   if 0<len(opts)<=32:paints[k]=dict(options=opts,hash=checksum(k))
+  # Keep the executable identical to a signed-off image. The embedded table is
+  # reference selector data only. Never splice bytes from the local catalogue.
+  pairs=[(r,b,bytes(codes)) for r,b,codes in ref['paint'] if r[:3] in GAMES]
   for i,name in enumerate(pr['images'],1):
    write(rt/name,patch(raw,pr,name,pairs))
    bar('Templates',i,2,name)
-  print('Indexing prior measurements. New simulations skipped.',flush=True)
+  report=adaptive.reconcile(plan,cars,courses,ref,classic,paints)
+  write(rt/'data/cars.jsonl',b''.join(json.dumps(r,ensure_ascii=False,allow_nan=False).encode()+b'\n' for r in rows))
+  classes={cid:'factory' if r['source_class_code']==1 or cid in {'gt1-car-084','gt4-bltz0001','gt4-hks-0001','gt4-mrao0001','gt4-toyt0030'} else 'rally' if r['source_class_code']==2 else 'road' for cid,r in cars.items()if cid in cmd}
+  def catalogue(name,obj):
+   write(rt/name,(json.dumps(obj,sort_keys=True,ensure_ascii=False,indent=1)+'\n').encode())
+  catalogue('rival-classes.json',classes)
+  body_builder.BASE=rt
+  catalogue('body-styles-v1.json',body_builder.build())
+  put(rt/'tyre-cars.json',{k:dict(grades=g,hash=checksum(k))for k,g in plan['compounds'].items() if k in cars})
+  put(rt/'paints.json',paints)
+  note(f"Indexing verified recipes | {report['measured']} locally measured models")
   seed=dict(id=pr['id'],models={},masses={},motors={},serials=plan['serials'],rows=[])
   ext={};rm={};templates={};count=0;total=sum(len(v[5]) for v in cmd.values());mark=-1
   for idx,(cid,(body,tune,grip,masses,motors,matrix,stats,fee)) in enumerate(cmd.items()):
@@ -271,8 +301,8 @@ def install(raw,pf,pr,rt):
     else:ext[cid]['rows'].append([r,m,s,p,w,[af,ar],key])
     count+=1
    if count*20//total!=mark or idx+1==len(cmd):
-    mark=count*20//total;bar('Tune index',count,total,f'{count:,}/{total:,} reused')
-  assert count==total and (len(GAMES)<4 or len(cmd)==1862 and len(rm)==518 and count==155291)
+    mark=count*20//total;bar('Tune index',count,total,f'{count:,}/{total:,} indexed')
+  assert count==total and (ADAPTIVE or len(GAMES)<4 or len(cmd)==1862 and len(rm)==518 and count==155291)
   print(len(cmd),'models',len(rm),'RM',count,'recipes',len(courses),'courses',flush=True)
   put(rt/'rm.json',rm);put(rt/'kits.json',[k for k in plan['legacy'] if k['car'] in cars])
   put(rt/'rm-setups.json',[dict(k,setup=templates[k['car']])for k in plan['converted'] if k['car'] in templates])
@@ -283,7 +313,7 @@ def install(raw,pf,pr,rt):
   names=['slot-template.exe','grid-worker.exe','measured.gz','catalogue-v2.gz','rm-setups.json','paints.json','kits.json','rm.json','tyre-cars.json']+[f.relative_to(rt).as_posix()for f in work.iterdir()if f.is_file()]
   pins={k:hashfile(rt/k)for k in names}
   put(rt/'grid-proof.json',pins)
-  pins.update({k:hashfile(rt/k) for k in ['stock/league-events.tsv','custom.json','body-styles-v1.json','rival-classes.json']+(['fresh.gtls'] if 'gt2' in GAMES else [])})
+  pins.update({k:hashfile(rt/k) for k in ['inventory.json','stock/league-events.tsv','custom.json','body-styles-v1.json','rival-classes.json']+(['fresh.gtls'] if 'gt2' in GAMES else [])})
   pins.update({'content/'+k:h for k,h in pr['anchors'].items() if active(k) and k.endswith('catalog.ovf')})
   put(rt/'proof.json',dict(recipeVersion=pr['recipeVersion'],expansionVersion=pr['expansionVersion'],files=pins,cars={c:checksum(c)for c in cars},installed=sorted(cars),tracks=sorted(r['id']for r in courses)))
 

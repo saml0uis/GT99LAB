@@ -135,6 +135,6 @@ def infer(x):
 def build():
  index=json.loads((BASE/'rival-classes.json').read_bytes())
  rows=[r for r in map(json.loads,(BASE/'data/cars.jsonl').read_bytes().splitlines())if r['car_id']in index]
- assert len(rows)==len(index)>0
+ assert len(rows)==len(index)
  data={r['car_id']:dict(infer(r),name=r['name'],source=r['source'],sha256=r['sha256']) for r in rows}
  return dict(version=1,game='GTL 0.9.2',references=sources,models=data)

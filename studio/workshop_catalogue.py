@@ -13,9 +13,16 @@ def generate(rt,pf):
  measurements=copy.deepcopy(READINGS)
  native={k:v for k,v in measurements['factory'].items() if k[:3] in GAMES}
  items=[json.loads(s) for s in (rt/'data/cars.jsonl').read_text('utf8').splitlines()]
+ eligible={r['car_id'] for r in items if r.get('calibrated')}
+ native={k:v for k,v in native.items() if k in eligible}
  cars=[]
  for i,x in enumerate(items,1):
-  cars.append(read_car(x))
+  try:cars.append(read_car(x))
+  except (AssertionError,struct.error,UnicodeError,ValueError) as error:
+   if x['car_id'] in native:raise
+   # Keep the identity visible and withhold unsupported decoded parameters.
+   cars.append(dict(x,id=x['car_id'],curve=None,native=None,ratios=None,tyres=None))
+   print('Workshop | unrecognized layout, stock fields only: '+x['car_id'],flush=True)
   if i%250==0 or i==len(items):bar('Workshop',i,len(items),f'{i}/{len(items)}')
  stats={g:coverage([x for x in cars if x['game']==g or g=='all']) for g in ['gt1','gt2','gt3','gt4','all']}
  insist(len(cars)==sum('/cars/' in k for k in ASSETS) and stats['all']['native']==len(native),'Workshop catalogue mismatch')

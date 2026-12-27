@@ -60,6 +60,7 @@ def check_sources(plan):
 def setup(case):
  need(case in CASES,'Unsupported setup')
  # NSX control reconstructed from measured part indices and adjustment fields.
+ need(cars.get(NSX,{}).get('native'),'Stock NSX calibration unavailable on this installation')
  n=cars[NSX]['native']
  t=bytearray(132)
  def word(i,x):struct.pack_into('<H',t,2*i,x)
@@ -143,6 +144,7 @@ def parse(s):
   j+={19:30,23:162,27:38}[flag]
   need(j<=len(g) and g[j-1]==(2 if flag==27 else 3),'Unknown record ending at car '+str(num+1))
   if flag==23:
+   need(cars.get(NSX,{}).get('native'),'Unknown installed NSX calibration')
    need(key==NSX and (sha(g[j-147:j-15]) in CASES.values()),'Unknown tuned record at car '+str(num+1))
   if flag==27:need(key==NSX and v==13,'Unsupported purchase record')
   rows.append(g[start:j])

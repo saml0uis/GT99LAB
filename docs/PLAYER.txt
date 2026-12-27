@@ -1,0 +1,93 @@
+GT99LAB Player 0.1.0-rc.9   //   Windows x64
+
+RC9 includes the unchanged RC8 Player. Existing RC8 installs need no new patch.
+
+INSTALL ONCE
+Full suite users can accept Player installation during Setup instead.
+RC7 Player is compatible and does not require reinstalling.
+1. Close GT99 and back up your saves. If you installed RC6, first use its
+   Restore button. Keep EVENTS/GT99LAB and your ID history.
+2. Extract this ZIP outside GT99. Open GT99LAB Player.exe, select the original
+   game.exe, click Install and confirm. Close Player.
+3. Drop exported pack .json files directly into EVENTS beside game.exe.
+4. Start game.exe normally. Choose a current car in your garage, then open
+   GT Mode > Leagues > Custom Events. Regular leagues remain available.
+
+Add or remove JSON files between launches. No install step per pack. Each
+launch checks the files and prepares its own menu. Leave the GT99LAB subfolder
+alone. Only use trusted packs. To see what loaded, open EVENTS/GT99LAB/status.txt
+or select game.exe in Player and click View report. Check the report timestamp.
+
+CREATING PACKS
+In Event Studio choose Export & test > Export pack JSON. Share that one file.
+It contains both the editable project and compiled playback data. To change
+a pack, import it in Studio, edit, validate, then export again. Import older
+editable JSON the same way. Legacy .gt99event files and draft-only JSON are
+not playable. Ask the author for an updated export. No game data is included.
+
+LIMITS AND RECOVERY
+Use a local writable Windows x64 GT99 0.9.3 installation with GT2 career
+content and .NET Framework 4.8. Allow 200 MiB free. No Python, tune library,
+downloads, administrator rights or second content installation required.
+The original Windows game.exe must have SHA-256
+21b71d34a7c3946bec9318a795dd2dc41867dbc88dd95f6ed786e3b9b989a599
+Use a short local path. Do not link files or folders, combine with other
+executable patches or use custom layout overrides. Leave debug-grid at
+standard and mixed-fields on. Player never changes game.cfg.
+
+Player installs one fixed adapter, a verified executable backup, a small
+windowless reader, a receipt and ID history. The game checks its installed
+reader against the exact expected bytes, then starts it once per process.
+It exits after passing validated session data in memory. No standalone
+launcher, manual sync, server or rewrite of the running game is needed.
+A missing or changed reader, failed startup or timeout leaves stock menus.
+If the report is missing or stale, check the reader and writable directory.
+An invalid base game needs repair through GT99.
+
+At startup the reader processes JSON files in filename order. Up to six
+compatible packs and twelve total events can be active. Each event supports
+up to ten rounds and sixteen starters. Keep each JSON under 2 MB and at most
+128 JSON files in EVENTS. The first valid claimant wins a name or ID conflict.
+Incompatible packs are skipped. With no accepted packs you get stock menus.
+The reader checks required title indexes and referenced local volumes.
+A different edition can fail even when names match. Ask for a matching build
+or import, review replacements and recalculate in Studio. Some regional RM
+selectors need isolated testing. Player never substitutes or retunes cars.
+Keep the game and EVENTS still while starting. Launch only one game at a time.
+
+GT99 manages normal save writes during play. Player does not read or edit
+your saves. Keep separate backups. Finish a championship before changing its
+packs. Back up the exact JSON files, EVENTS/GT99LAB/progress-ids.txt and your
+corresponding saves. IDs stay reserved after removal. Reinstall the same pack
+by putting its JSON back. Display names may change. A different grid, race,
+unlock, prize or ruleset needs a fresh ID. Duplicate the event in Studio and
+update dependent events. Failed launches can leave reserved IDs. Player
+never migrates or clears earned results. Awards, long-term progress and
+in-progress series after removal remain unverified. Try a test career first.
+
+Before a GT99 update, Player upgrade or uninstall, close the game and use
+Restore in the matching Player. This restores the verified backup and removes
+the matching reader. Packs, history, recovery files and reports remain.
+Keep the history with your saves. Unknown images are refused. If interrupted,
+close the tools and retry. Stale .part files are inactive. If necessary
+recover from your original distribution and separate backups. Never overwrite
+a newer game with an older executable. Archive EVENTS after restoration if
+removing the tools. Preserve the matching ID history before reinstalling.
+
+FORMAT AND NOTICES
+UTF-8 gt99-pack/1 plus playback version 1. Playback binds Windows 0.9.3,
+installed title indexes, car and course SHA-256 values, expanded player rules,
+ordered fields, body IDs, PS, kg, aero, RM selectors, paints, tyre grades and
+serials. The checksum covers compact sorted ASCII JSON without playback.sha256.
+It detects edits and does not authenticate a publisher. Player relies on the
+author's measured builds and native race guards. No general script, path, patch
+or raw setup payload is accepted. For deployment automation the only commands
+are "GT99LAB Player.exe" install "GAME_FOLDER" and restore in place of install.
+
+GT99LAB Player.exe is built from project C# and x64 assembly definitions,
+serial identifiers and RM mapping checks. Reader.exe is its local copy.
+Windows provides .NET. No GT99 program, game asset, save or third-party runtime
+is supplied here. START HERE.txt gives instructions and notices. SHA256SUMS.txt
+covers both files. Unofficial experimental community tool. Game names identify
+compatibility. No endorsement or redistribution rights are implied. Keep local
+patched game files and backups private.

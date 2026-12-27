@@ -76,7 +76,7 @@ class Server(BaseHTTPRequestHandler):
         data=((RT/'workshop.js.gz') if key=='data.js' else (HERE/key)).read_bytes()
         if key=='index.html':
             data=data.replace(b'WORKSHOP_TOKEN',nonce.encode())
-            if 'gt2-hnsrn' not in rt.cars or 'gt4-peug0014' not in rt.cars:
+            if not all(rt.cars.get(k,{}).get('native') for k in (rt.NSX,rt.PEU,rt.CAST)):
                 data=re.sub(b'<select id="pair">.*?</select>',b'<select id="pair"><option value="local">Installed pair</option><option value="custom" disabled>Custom comparison</option></select>',data,flags=re.S)
                 data=data.replace(b'Load 905 example',b'Load local example')
         self.send(data,{'js':'text/javascript','html':'text/html','css':'text/css'}[key.split('.')[-1]])

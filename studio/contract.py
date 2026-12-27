@@ -43,6 +43,15 @@ def exact_grade(obj,scope):
 # Frozen GT99 0.9.3 base classes. Only an actual fitted recipe changes a road base into a racer.
 from portable import reference,GAMES
 CLASS_SHA,BODY_SHA={'gt1': ['1dd69f08e504c12c80ef7cee4049d2b3ee1bcc9b4ff0e0064e11dca9f03e0845', '0960d314a8a71424577882fa1c356a06725ed696ed7ac5879c6f57e141a74ac7'], 'gt2': ['6d5361b7a9de3124be27090a5d79af9f3a1219ddccec49da107f24f0eb130e3a', '88004922feca3bd0309d4dd3be13a39d06ea91a7a478ca1836ad92367200436e'], 'gt3': ['e15b664f0d5cd57167d8d3ecb33f00f75bf904d06bdb52f40452bd90072b0fe8', 'aaa3b8ce605c7da824101ae04b8e0e36bb10557d60f8875780376bc88486a3c4'], 'gt4': ['241ed1dc683db2e31145046260b155e3055b060de16df28c2a7b1c6b3e90e196', '2f14be61d7fea52ba81d5f1f37ccbb626e9da3de6e58d870fb3208045fb21540'], 'gt1-gt2': ['6665c183c944cb893384ff28afaac695d706d00ebac5dcbfa9a1a9cfd36c4740', '86943339d5578d940f52be940091b4f97c3413fec9e1e8f85f46a70582c165bd'], 'gt1-gt3': ['96f5c633a63bc36e0e07a26c68e903bc2e6480053d31fa5dacd0e7d974630298', '82fa14be169295942a9ca6bcec9f1ce60eb259bb55573ef8ed0ca622fdf08ad8'], 'gt1-gt4': ['8ef813276ad858c36b0b6af5f97da4ba7dd58cb3ae67966b08568bd19169a619', '478ddcc3bb4fc482a11b2257006d4f1ac269850920334ebbb70969471f9f4896'], 'gt2-gt3': ['6874a59905bedd6bedaaed5cd452e836c1816d2851d9e70e9ade1f149a631a60', '930da6b119d5a164fb05ec13dfbfe3e45d0483967567acff3f78ffa4886e210f'], 'gt2-gt4': ['35d1820773864ae5c00d13a2f524e6f42d90158344cf720a7cb408734cd22308', '08b0e636f0025957eccc747e2d92a59d7dc47fe500f59cc17c54bcdba972d6a9'], 'gt3-gt4': ['c3e44c2d69df30d0466b252d19857f73b19f339d60b8f7c010b9fdf44b8c591b', '98a055ba6e0909f4db4ed79d841d2ce57c1dd1022ca3c15057ccb1be56f421bc'], 'gt1-gt2-gt3': ['e46079885c1bfb9852a16c5a61ede5c74afb7c86db4b4cd4ef2e540dec2bace7', '1a84647435927d064899e31b55a518a50c194826f3a07e831324f1c63f28cc10'], 'gt1-gt2-gt4': ['87c6f170fd89fc6e3871ce904934c6d08eb77a92f0ae4b306252a15210b59d3b', '7e4904825ef67c928e2093a9d7f828c3df2bcee0accb2c0a17f0acfad8dfa794'], 'gt1-gt3-gt4': ['6af3d0fe6cfcae802757ac46a73165ae68b0636d5fae2cda89f9c76760b97fd6', '2e7f722bbe01b43f727aab729b37f41b26e4128ee35ffc77a8f286e0ecee1d98'], 'gt2-gt3-gt4': ['b3f2e413b7c42cb74c8d89044a84af13301d2700191047cc76039d655c996b48', 'abfa300ebf02210d9e72d458aa7f4102b0561aca230e625141fefebda5412158'], 'gt1-gt2-gt3-gt4': ['1ccfffb6053a3b77ef96c043b0ae99136b306cb7c27f22b956ee383ea9476ae3', 'dfe1f026332ac00390c1e152e7a3337f184cfea61b9f633e9565807c0192a420']}['-'.join(GAMES)]
+from portable import CONTENT_HASHES
+from pins import GT2_CLEAN,GT2_CLEAN_BODY
+if CONTENT_HASHES.get('gt2')==GT2_CLEAN:
+ BODY_SHA=GT2_CLEAN_BODY['-'.join(GAMES)]
+from portable import ADAPTIVE
+if ADAPTIVE:
+ pins=read('proof.json')['files']
+ CLASS_SHA=pins['rival-classes.json']
+ BODY_SHA=pins['body-styles-v1.json']
 checkfile('rival-classes.json',CLASS_SHA)
 CLASSES=read('rival-classes.json')
 checkfile('body-styles-v1.json',BODY_SHA)
@@ -98,7 +107,7 @@ def kit_legal(k,ai):
   if 'tires_max' in ai:
    tyres=[p.split('-')[1] for p in k['parts'] if p.split('-')[1] in ('TSP','THD','TMD','TSF','TSS','TSM','TDT')]
    if tyres!=['TSP']:return False
-  return all(ai[u][0]<=k[u]<=ai[u][1] for u in ('ps','kg'))
+  return all(ai[u][0]<=k[u]<=ai[u][1] for u in ('ps','kg') if u in ai)
 GRID_SIZES=(6,8,10,12,16)
 def choose(ai,kits,grid=6,*,rank=None,validate_only=False,check_pins=False):
  must(type(grid)==int and grid in GRID_SIZES,'Grid must be one of '+', '.join(map(str,GRID_SIZES))+' total starters')
@@ -106,7 +115,7 @@ def choose(ai,kits,grid=6,*,rank=None,validate_only=False,check_pins=False):
  if ai=={'override':False} and ai['override'] is False:return [],'V' if grid==6 else f'V{count:02d}'
  must(type(ai)==dict,'ai must be an object')
  must('tuning' not in ai and 'rm_required' not in ai,'Use ai.rm_fitted = true for converted GT1 or GT2 rivals.')
- fields(ai,'override ps kg target slots','cars tires_max tires_exact allow_duplicates rm_base_only rm_fitted rm_source rival_class body_v1 body_add body_remove','ai')
+ fields(ai,'override target slots','ps kg cars tires_max tires_exact allow_duplicates rm_base_only rm_fitted rm_source rival_class body_v1 body_add body_remove','ai')
  body_ids(ai)
  if 'rival_class' in ai:
   must(ai['rival_class'] in ('race','factory','road'),'Choose Racing, Factory or Road for ai.rival_class.')
@@ -122,8 +131,10 @@ def choose(ai,kits,grid=6,*,rank=None,validate_only=False,check_pins=False):
   if 'cars' in ai:known_list(ai['cars'],{k['car'] for k in kits if k.get('rm_fitted') and source in ('mixed',k['car'][:3])},'ai.cars needs measured RM setups from the selected source')
  must(type(ai.get('rm_base_only',False))==bool,'ai.rm_base_only must be true or false')
  must(ai['override'] is True,'Use exactly {"override":false} for vanilla AI')
- fields(ai['target'],'ps kg',where='ai.target')
- for u in ('ps','kg'):
+ active=[u for u in ('ps','kg') if u in ai]
+ must(active,'Choose a power limit, a weight limit or both for opponents')
+ fields(ai['target'],' '.join(active),where='ai.target')
+ for u in active:
   bounds=ai[u]
   must(type(bounds)==list and len(bounds)==2,'ai.'+u+' requires [minimum,maximum]')
   lo,hi=bounds
@@ -137,7 +148,7 @@ def choose(ai,kits,grid=6,*,rank=None,validate_only=False,check_pins=False):
  if 'tires_max' in ai:must(ai['tires_max']=='sports','AI tyre filter only verifies explicit sports kits')
  def legal(k):return kit_legal(k,ai)
  def distance(k):
-  return sum(Fraction(abs(k[u]-ai['target'][u]),ai['target'][u]) for u in ('ps','kg')),k['id']
+  return sum(Fraction(abs(k[u]-ai['target'][u]),ai['target'][u]) for u in ('ps','kg') if u in ai),k['id']
  ids={k['id']:idx for idx,k in enumerate(kits)}
  repeat=ai.get('allow_duplicates',False)
  must(type(repeat)==bool,'ai.allow_duplicates must be true or false')

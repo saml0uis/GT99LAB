@@ -139,7 +139,7 @@
  async function task(fn){try{await fn()}catch(e){message(e.message)}}
  function example(){
   recipe=defaults();
-  if(!index.has(nsx)||!index.has(peugeot)){
+  if(![nsx,peugeot,castrol].every(k=>index.get(k)?.native)){
    const fitted=cars.filter(c=>c.curve&&box(c).ratios.length);
    recipe.name='Local proposal';recipe.recipient=ref(index.has(nsx)?nsx:fitted[0].id);
    recipe.components.engine=ref(index.has(castrol)?castrol:fitted[1].id);return;
@@ -151,10 +151,10 @@
  $('#name').oninput=e=>{
   recipe.name=e.target.value;refresh();
  };
- $('#nativePreset').hidden=!index.has(nsx)||!index.has(castrol);
+ $('#nativePreset').hidden=!index.get(nsx)?.native||!index.get(castrol)?.native;
  $('#nativePreset').onclick=()=>{if(replaceOK()){
   recipe=defaults();recipe.name='NSX · Castrol';recipe.components.engine=ref(castrol);
-  if(index.has(peugeot))recipe.components.gearbox=ref(peugeot);
+  if(index.get(peugeot)?.native)recipe.components.gearbox=ref(peugeot);
   refresh();
  }};
  $('#preset').onclick=()=>{if(replaceOK()){example();refresh()}};
