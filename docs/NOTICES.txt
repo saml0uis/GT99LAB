@@ -1,0 +1,37 @@
+GT99LAB 0.1.0-rc.3    /    Artifact provenance
+
+Documentation/MANIFEST.json gives per-file origin, role, size and hash.
+Documentation/SHA256SUMS.txt includes that manifest. The external ZIP
+digest covers the checksum file. These digests do not establish authorship.
+
+Programs/dist bundles React 19.2.7, React DOM 19.2.7, Scheduler 0.27.0
+(MIT) and lucide-react 0.577.0 (ISC and MIT). The corresponding package
+licences and copyright notices are included verbatim in Programs/LICENSES.
+Retain them on redistribution. Source packages and integrity digests are in
+package-lock.json in the project. esbuild is build-only. Node, npm, Visual
+Studio, MASM and their executables are not included.
+
+Programs/python contains every member of the official CPython 3.14.4
+Windows x64 embeddable ZIP, unchanged, including its complete LICENSE.txt.
+https://www.python.org/downloads/release/python-3144/
+ZIP SHA-256 cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9
+See Programs/python/LICENSE.txt for the PSF licence and all included notices.
+Distributors and external end users must agree to protect Microsoft
+Distributable Code under the terms set out there. Preserve its notices.
+Do not use Microsoft marks to suggest endorsement. Use this runtime only
+on Microsoft platforms. Do not include the code in malicious, deceptive
+or unlawful programs. Require the same protections on further distribution.
+
+GT99LAB adapters, version fingerprints, recipes and benchmark observations
+are project materials. Programs/benchmarks stores numerical test results
+and configuration identifiers from project Stage 1 and Stage 2 native
+trials. Programs/studio/observed.py records limited Workshop calibration.
+See BUILD.md for the source schema and local cache generation.
+Game names and IDs identify compatibility. No game executable, game
+volume, image, audio, save, purchased setup record or installed cache
+is included. Keep generated files private.
+
+The project owner must authorize publication and choose project reuse
+terms. No third-party approval or general permission to redistribute
+game-related material is claimed. Review the metadata and adapter terms
+before public distribution.

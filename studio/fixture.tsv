@@ -1,0 +1,10 @@
+
+event	custom-midnight	Midnight	open	Midnight Series
+part-tier	0
+grid	6
+level	b
+apart
+pace	113	124
+race	1	gt2-short
+pays	25000	10000	5000	2500	1500	1000
+prize	gt2-brmcn

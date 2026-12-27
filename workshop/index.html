@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<meta name="workshop" content="WORKSHOP_TOKEN">
+<title>Hybrid Workshop · GT99LAB</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="builder.css">
+<script defer src="data.js"></script><script defer src="app.js"></script>
+<script defer src="components.js"></script>
+<script defer src="injector.js"></script><script defer src="builder.js"></script>
+</head>
+<body>
+<header><div class="wrap line">
+<svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><path fill="#69e9c4" d="M0 26 12 4h9L9 26zm13 0L25 4h9L22 26z"/><path fill="white" d="M26 26 38 4h5L31 26z"/></svg>
+<b>GT99<i>LAB</i></b><span class="title">Hybrid Workshop</span><span class="space"></span><span id="count"></span><div class="mode"><button id="compareMode" aria-pressed="true">Compare</button><button id="buildMode" aria-pressed="false">Build</button></div>
+</div></header>
+<main class="wrap">
+<section id="comparison">
+<div class="line presets"><h1>Compare vehicles</h1><span class="space"></span><label for="pair">Examples</label><select id="pair">
+<option value="box">NSX × 905 · Gearing</option><option value="motor">NSX × Castrol · Engine</option><option value="curve">NSX × 905 · Engine</option><option value="drive">NSX × Lancer · Drivetrain</option><option value="custom" disabled>Custom comparison</option>
+</select></div>
+<section id="vehicles" aria-label="Vehicle selection"></section>
+<nav aria-label="Component comparisons"></nav>
+<aside id="evidence" aria-live="polite"></aside>
+<section id="view"></section>
+</section>
+<section id="builder" hidden>
+<div class="line presets"><h1>Build a hybrid</h1><span class="space"></span>
+<select id="library" aria-label="Saved recipes"></select>
+<button id="importRecipe">Import JSON</button><input hidden type="file" accept=".json" id="file">
+<button id="exportRecipe">Export JSON</button><button class="primary" id="saveRecipe">Save recipe</button></div>
+<p id="message" role="status"></p>
+<div class="layout">
+<div class="panel">
+<label for="name">Recipe name</label><input id="name" maxlength="70">
+<label for="owner">Stock recipient</label>
+<select id="owner" disabled></select>
+<button id="browseCar">Choose stock model…</button>
+<div class="line actions"><button id="nativePreset">Castrol · native</button><button id="preset">Load 905 example</button><button id="reset">Restore all stock</button></div>
+<div id="parts"></div>
+</div>
+<div class="review">
+<section class="panel" id="summary"></section>
+<section class="panel" id="transfer" hidden></section>
+<section class="panel" id="effects"></section>
+<section class="panel" id="enginePreview"></section>
+<section class="panel" id="gearing"></section>
+</div></div></section>
+<footer class="line">GT99 0.9.3 · Local catalogue · No A-Spec · Copies only <span class="space"></span>— &nbsp; Missing, inactive or unresolved</footer>
+</main>
+<dialog><div class="line"><h2 id="choose"></h2><span class="space"></span><button id="close" aria-label="Close">×</button></div>
+<input type="search" id="q" placeholder="Search make, model or content ID" aria-label="Vehicle search" autofocus>
+<div id="sources" class="line"></div>
+<div class="line"><label><input type="checkbox" id="complete"> Complete gearing</label><label><input type="checkbox" id="measured"> Race measured</label><span class="space"></span><span id="found"></span></div>
+<div id="results"></div></dialog>
+</body></html>

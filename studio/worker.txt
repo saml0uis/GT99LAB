@@ -1,0 +1,16 @@
+wait 0.5
+key enter
+wait 0.7
+key down
+key down
+key down
+key down
+key down
+key down
+key enter
+wait 0.65
+key enter
+wait 1.1
+key enter
+wait 1.1
+wait 12
